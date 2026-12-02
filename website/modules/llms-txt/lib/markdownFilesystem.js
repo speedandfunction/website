@@ -1,12 +1,16 @@
 /* eslint-disable security/detect-non-literal-fs-filename --
- * Paths are constrained under apos.rootDir/public via path.join.
+ * Paths are constrained under apos.rootDir/data/llms via path.join.
  */
 const fs = require('fs/promises');
 const path = require('path');
 
 const { normalizeLineTerminators } = require('./cleanText');
 
-const getPublicRoot = (apos) => path.join(apos.rootDir, 'public');
+/*
+ * Keep generated Markdown out of public/ so Express static does not create
+ * directory redirect loops with CMS routes like /blog and /cases.
+ */
+const getMarkdownRoot = (apos) => path.join(apos.rootDir, 'data', 'llms');
 
 const pathnameFromDoc = (doc) => {
   if (!doc) {
@@ -55,7 +59,7 @@ const relativePathFromDoc = (doc) => {
 };
 
 const absolutePath = (apos, relativePath) =>
-  path.join(getPublicRoot(apos), relativePath);
+  path.join(getMarkdownRoot(apos), relativePath);
 
 const writeMarkdownFile = async (apos, relativePath, content) => {
   const fullPath = absolutePath(apos, relativePath);
@@ -90,7 +94,7 @@ const readMarkdownFile = (apos, relativePath) => {
 
 module.exports = {
   absolutePath,
-  getPublicRoot,
+  getMarkdownRoot,
   pathnameFromDoc,
   readMarkdownFile,
   relativePathFromDoc,
