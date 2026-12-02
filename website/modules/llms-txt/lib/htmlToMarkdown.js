@@ -177,20 +177,25 @@ const convertTables = (html) =>
 
 const stripNonContentBlocks = (html) => {
   let text = html;
-  text = removeUntilStable(text, /<script\b[^>]*>[\S\s]*?<\/script\s*>/giu, '');
-  text = removeUntilStable(text, /<style\b[^>]*>[\S\s]*?<\/style\s*>/giu, '');
+  // Closing tags use [^>]* so variants like </script\t\n bar> are removed.
   text = removeUntilStable(
     text,
-    /<noscript\b[^>]*>[\S\s]*?<\/noscript\s*>/giu,
+    /<script\b[^>]*>[\S\s]*?<\/script[^>]*>/giu,
     '',
   );
-  text = removeUntilStable(text, /<svg\b[^>]*>[\S\s]*?<\/svg\s*>/giu, '');
+  text = removeUntilStable(text, /<style\b[^>]*>[\S\s]*?<\/style[^>]*>/giu, '');
+  text = removeUntilStable(
+    text,
+    /<noscript\b[^>]*>[\S\s]*?<\/noscript[^>]*>/giu,
+    '',
+  );
+  text = removeUntilStable(text, /<svg\b[^>]*>[\S\s]*?<\/svg[^>]*>/giu, '');
   text = removeUntilStable(text, /<!--[\S\s]*?-->/gu, '');
-  text = removeUntilStable(text, /<form\b[^>]*>[\S\s]*?<\/form\s*>/giu, '\n');
+  text = removeUntilStable(text, /<form\b[^>]*>[\S\s]*?<\/form[^>]*>/giu, '\n');
   text = text.replace(/<(?:input|button|textarea|select)\b[^>]*>/giu, '');
-  text = text.replace(/<\/(?:button|textarea|select)\s*>/giu, '');
+  text = text.replace(/<\/(?:button|textarea|select)[^>]*>/giu, '');
   text = text.replace(
-    /<label\b[^>]*>(?<content>[\S\s]*?)<\/label\s*>/giu,
+    /<label\b[^>]*>(?<content>[\S\s]*?)<\/label[^>]*>/giu,
     '\n',
   );
   return text;
