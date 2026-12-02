@@ -144,9 +144,18 @@ website/data/
 website/apos-build
 website/public/apos-frontend
 
+# Generated LLM markdown (rebuilt on CMS publish / app start)
+website/data/llms/
+
 dump.archive
 .prettierrc
 aposUsersSafe.json
 
 # Temporary files directory
 tmp/
+
+# Devin CLI configuration
+.devin/
+
+# Custom uploadfs module
+website/modules/@apostrophecms/uploadfs/index.js

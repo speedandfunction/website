@@ -2,6 +2,11 @@ const { documentToMarkdown } = require('./lib/documentToMarkdown');
 const { generateFull } = require('./lib/generateFull');
 const { generateIndex } = require('./lib/generateIndex');
 const {
+  readMarkdownFile,
+  relativePathFromPathname,
+  writeMarkdownFile,
+} = require('./lib/markdownFilesystem');
+const {
   MARKDOWN_TYPE,
   createMarkdownNegotiationMiddleware,
   createMarkdownPagesMiddleware,
@@ -46,13 +51,29 @@ const serveFullMarkdown = (self, req, res) =>
 
 const serveDocumentMarkdown = async (self, req, res, pathname) => {
   const baseUrl = resolveBaseUrl(self.apos, req);
+  const relativePath = relativePathFromPathname(pathname);
   try {
+    if (relativePath) {
+      try {
+        const cached = await readMarkdownFile(self.apos, relativePath);
+        res.set('Vary', 'Accept');
+        return res.type(MARKDOWN_TYPE).send(cached);
+      } catch (readError) {
+        if (!readError || readError.code !== 'ENOENT') {
+          throw readError;
+        }
+      }
+    }
+
     const doc = await resolveDocument(self.apos, req, pathname);
     if (!doc) {
       res.status(404);
       return res.type(MARKDOWN_TYPE).send(buildNotFoundMarkdown(baseUrl));
     }
     const markdown = documentToMarkdown(doc);
+    if (relativePath) {
+      await writeMarkdownFile(self.apos, relativePath, markdown);
+    }
     res.set('Vary', 'Accept');
     return res.type(MARKDOWN_TYPE).send(markdown);
   } catch (error) {
