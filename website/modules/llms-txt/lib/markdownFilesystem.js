@@ -36,7 +36,7 @@ const pathnameFromDoc = (doc) => {
 
 const relativePathFromPathname = (pathname) => {
   if (!pathname || pathname === '/') {
-    return null;
+    return 'index.md';
   }
   let normalized = pathname;
   if (normalized.endsWith('/')) {
@@ -44,6 +44,9 @@ const relativePathFromPathname = (pathname) => {
   }
   if (!normalized.startsWith('/')) {
     normalized = `/${normalized}`;
+  }
+  if (normalized === '/') {
+    return 'index.md';
   }
   return `${normalized.slice(1)}.md`;
 };
@@ -53,7 +56,7 @@ const relativePathFromDoc = (doc) => {
     return null;
   }
   if (doc.slug === '/' || doc.level === 0) {
-    return null;
+    return 'index.md';
   }
   return relativePathFromPathname(pathnameFromDoc(doc));
 };

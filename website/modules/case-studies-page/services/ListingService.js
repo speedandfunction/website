@@ -1,6 +1,3 @@
-const NavigationService = require('./NavigationService');
-const UrlService = require('./UrlService');
-
 /*
  * Listing cards need only these fields. The projection keeps long-text
  * fields (descriptor, objective, challenge, solution, results), testimonials
@@ -26,13 +23,7 @@ const FILTER_DOC_PROJECTION = {
   aposDocId: 1,
 };
 
-const INITIAL_CARD_COUNT = 24;
 const LISTING_CACHE_TTL = 60 * 1000;
-/*
- * Absolute API path: page-type modules share @apostrophecms/page's action, so
- * a module-relative route would collide with the page REST :_id handler.
- */
-const CARDS_API_PATH = '/api/v1/case-studies-page/cards';
 const listingCache = new Map();
 
 const createDocMapById = function (docs) {
@@ -121,66 +112,11 @@ const loadListingData = async function (self, req) {
   return data;
 };
 
-/*
- * Decide which cards this response renders. Anonymous, unfiltered page loads
- * render only the first INITIAL_CARD_COUNT cards; the client fetches the rest
- * from the cards API when idle so instant client-side filtering still covers
- * every card.
- */
-const selectCardsToRender = function (req, pieces) {
-  const canDefer =
-    !req.user &&
-    !NavigationService.hasFilterParams(req.query) &&
-    pieces.length > INITIAL_CARD_COUNT;
-  if (!canDefer) {
-    return { pieces, cardOffset: 0 };
-  }
-  return {
-    pieces: pieces.slice(0, INITIAL_CARD_COUNT),
-    cardOffset: 0,
-    deferredCardsUrl: `${CARDS_API_PATH}?from=${INITIAL_CARD_COUNT}`,
-    deferredCardsCount: pieces.length - INITIAL_CARD_COUNT,
-  };
-};
-
-/**
- * Renders the deferred card HTML fragment for the cards API route.
- * @param {object} self - Case studies page module instance
- * @param {object} req - Apostrophe request
- * @returns {Promise<string>} Rendered card markup
- */
-const renderDeferredCards = async function (self, req) {
-  const offset = Number.parseInt(req.query.from, 10);
-  if (Number.isNaN(offset) || offset < 0) {
-    throw self.apos.error('invalid', 'Invalid from parameter');
-  }
-
-  const listing = await loadListingData(self, req);
-  const pieces = listing.pieces.slice(offset);
-
-  req.res.set('X-Robots-Tag', 'noindex');
-  if (!req.user) {
-    req.res.set('Cache-Control', `max-age=${LISTING_CACHE_TTL / 1000}`);
-  }
-
-  return self.render(req, 'caseCards', {
-    pieces,
-    cardOffset: offset,
-    buildCaseStudyUrl: (caseStudyUrl) =>
-      UrlService.buildCaseStudyUrl(caseStudyUrl, {}),
-    user: req.user,
-  });
-};
-
 const clearListingCache = function () {
   listingCache.clear();
 };
 
 module.exports = {
-  CARDS_API_PATH,
-  INITIAL_CARD_COUNT,
   clearListingCache,
   loadListingData,
-  renderDeferredCards,
-  selectCardsToRender,
 };
