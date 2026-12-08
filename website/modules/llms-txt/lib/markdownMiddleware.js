@@ -43,7 +43,7 @@ const createMarkdownPagesMiddleware = (serveDocumentMarkdown) => ({
 });
 
 const createMarkdownNegotiationMiddleware = (self, serveHomeMarkdown) => ({
-  async middleware(req, res, next) {
+  middleware(req, res, next) {
     if (!wantsMarkdown(req)) {
       return next();
     }

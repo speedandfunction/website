@@ -1,10 +1,7 @@
 const { documentToMarkdown } = require('./documentToMarkdown');
 const { generateFull } = require('./generateFull');
 const { generateIndex } = require('./generateIndex');
-const {
-  homeDocumentToMarkdown,
-  isHomeDocument,
-} = require('./homeMarkdown');
+const { homeDocumentToMarkdown, isHomeDocument } = require('./homeMarkdown');
 const {
   relativePathFromDoc,
   removeMarkdownFile,

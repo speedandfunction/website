@@ -1,9 +1,6 @@
 const { cleanText, normalizeLineTerminators } = require('./cleanText');
 const { documentToMarkdown } = require('./documentToMarkdown');
-const {
-  homeDocumentToMarkdown,
-  isHomeDocument,
-} = require('./homeMarkdown');
+const { homeDocumentToMarkdown, isHomeDocument } = require('./homeMarkdown');
 const { pieceManagers } = require('./pieceManagers');
 const { loadAllStaticPageMarkdown } = require('./staticPages');
 
