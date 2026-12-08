@@ -2,6 +2,10 @@ const { documentToMarkdown } = require('./lib/documentToMarkdown');
 const { generateFull } = require('./lib/generateFull');
 const { generateIndex } = require('./lib/generateIndex');
 const {
+  homeDocumentToMarkdown,
+  isHomeDocument,
+} = require('./lib/homeMarkdown');
+const {
   readMarkdownFile,
   relativePathFromPathname,
   writeMarkdownFile,
@@ -18,6 +22,11 @@ const {
   buildNotFoundMarkdown,
   buildPricingMarkdown,
 } = require('./lib/specialMarkdown');
+const {
+  STATIC_PAGES,
+  loadStaticPageMarkdown,
+  relativePathForPage,
+} = require('./lib/staticPages');
 
 const serveGeneratedMarkdown = async (self, req, res, options) => {
   const { contentType, generator, errorLabel } = options;
@@ -49,6 +58,21 @@ const serveFullMarkdown = (self, req, res) =>
     errorLabel: 'Failed to generate llms-full.txt',
   });
 
+const findStaticPage = (pathname) => {
+  let normalized = pathname || '';
+  if (normalized.endsWith('/') && normalized.length > 1) {
+    normalized = normalized.slice(0, -1);
+  }
+  return STATIC_PAGES.find((page) => page.pathname === normalized) || null;
+};
+
+const markdownForDocument = (doc, baseUrl) => {
+  if (isHomeDocument(doc)) {
+    return homeDocumentToMarkdown(doc, baseUrl);
+  }
+  return documentToMarkdown(doc);
+};
+
 const serveDocumentMarkdown = async (self, req, res, pathname) => {
   const baseUrl = resolveBaseUrl(self.apos, req);
   const relativePath = relativePathFromPathname(pathname);
@@ -65,12 +89,24 @@ const serveDocumentMarkdown = async (self, req, res, pathname) => {
       }
     }
 
+    const staticPage = findStaticPage(pathname);
+    if (staticPage) {
+      const markdown = await loadStaticPageMarkdown(staticPage, baseUrl);
+      await writeMarkdownFile(
+        self.apos,
+        relativePathForPage(staticPage),
+        markdown,
+      );
+      res.set('Vary', 'Accept');
+      return res.type(MARKDOWN_TYPE).send(markdown);
+    }
+
     const doc = await resolveDocument(self.apos, req, pathname);
     if (!doc) {
       res.status(404);
       return res.type(MARKDOWN_TYPE).send(buildNotFoundMarkdown(baseUrl));
     }
-    const markdown = documentToMarkdown(doc);
+    const markdown = markdownForDocument(doc, baseUrl);
     if (relativePath) {
       await writeMarkdownFile(self.apos, relativePath, markdown);
     }
@@ -84,6 +120,9 @@ const serveDocumentMarkdown = async (self, req, res, pathname) => {
       .send('Error generating markdown content');
   }
 };
+
+const serveHomeMarkdown = (self, req, res) =>
+  serveDocumentMarkdown(self, req, res, '/');
 
 module.exports = {
   handlers(self) {
@@ -100,8 +139,7 @@ module.exports = {
           serveIndexMarkdown(self, req, res, MARKDOWN_TYPE),
         '/agents.md': (req, res) =>
           serveIndexMarkdown(self, req, res, MARKDOWN_TYPE),
-        '/index.md': (req, res) =>
-          serveIndexMarkdown(self, req, res, MARKDOWN_TYPE),
+        '/index.md': (req, res) => serveHomeMarkdown(self, req, res),
         '/pricing.md': (req, res) => {
           res.set('Vary', 'Accept');
           const baseUrl = resolveBaseUrl(self.apos, req);
@@ -116,7 +154,10 @@ module.exports = {
       markdownPages: createMarkdownPagesMiddleware((req, res, pathname) =>
         serveDocumentMarkdown(self, req, res, pathname),
       ),
-      markdownNegotiation: createMarkdownNegotiationMiddleware(self),
+      markdownNegotiation: createMarkdownNegotiationMiddleware(
+        self,
+        (req, res) => serveHomeMarkdown(self, req, res),
+      ),
     };
   },
 };

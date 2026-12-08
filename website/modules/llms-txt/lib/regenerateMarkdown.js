@@ -2,6 +2,10 @@ const { documentToMarkdown } = require('./documentToMarkdown');
 const { generateFull } = require('./generateFull');
 const { generateIndex } = require('./generateIndex');
 const {
+  homeDocumentToMarkdown,
+  isHomeDocument,
+} = require('./homeMarkdown');
+const {
   relativePathFromDoc,
   removeMarkdownFile,
   writeMarkdownFile,
@@ -9,12 +13,12 @@ const {
 const { pieceManagers } = require('./pieceManagers');
 const { resolveBaseUrl } = require('./resolveBaseUrl');
 const { buildPricingMarkdown } = require('./specialMarkdown');
+const { writeStaticPageMarkdownFiles } = require('./staticPages');
 
 const INDEX_FILES = [
   { relativePath: 'llms.txt', contentType: 'text/plain' },
   { relativePath: 'llms.md', contentType: 'markdown' },
   { relativePath: 'agents.md', contentType: 'markdown' },
-  { relativePath: 'index.md', contentType: 'markdown' },
 ];
 
 const isPublicDoc = (doc) => {
@@ -61,7 +65,7 @@ const loadPublishedDoc = (apos, doc) => {
   return manager.find(req, { aposDocId: doc.aposDocId }).toObject();
 };
 
-const writeDocMarkdown = async (apos, doc) => {
+const writeDocMarkdown = async (apos, doc, baseUrl) => {
   if (!shouldGenerateDoc(apos, doc) || !isPublicDoc(doc)) {
     return null;
   }
@@ -69,7 +73,10 @@ const writeDocMarkdown = async (apos, doc) => {
   if (!relativePath) {
     return null;
   }
-  const markdown = documentToMarkdown(doc);
+  let markdown = documentToMarkdown(doc);
+  if (isHomeDocument(doc)) {
+    markdown = homeDocumentToMarkdown(doc, baseUrl || '');
+  }
   await writeMarkdownFile(apos, relativePath, markdown);
   return relativePath;
 };
@@ -93,6 +100,7 @@ const writeIndexFiles = async (self, req) => {
     ),
     writeMarkdownFile(self.apos, 'llms-full.txt', fullMarkdown),
     writeMarkdownFile(self.apos, 'pricing.md', buildPricingMarkdown(baseUrl)),
+    writeStaticPageMarkdownFiles(self.apos, baseUrl, writeMarkdownFile),
   ]);
 };
 
@@ -104,8 +112,9 @@ const regenerateDocFromPublish = async (self, published) => {
   if (!doc) {
     return;
   }
-  await writeDocMarkdown(self.apos, doc);
   const req = getPublishedReq(self.apos);
+  const baseUrl = resolveBaseUrl(self.apos, req);
+  await writeDocMarkdown(self.apos, doc, baseUrl);
   await writeIndexFiles(self, req);
 };
 
@@ -120,10 +129,11 @@ const removeDocAndRefreshIndex = async (self, doc) => {
 
 const regenerateAllMarkdown = async (self) => {
   const req = getPublishedReq(self.apos);
+  const baseUrl = resolveBaseUrl(self.apos, req);
   const pages = await self.apos.page.find(req, {}).toArray();
   const pageWrites = pages
     .filter(isPublicDoc)
-    .map((page) => writeDocMarkdown(self.apos, page));
+    .map((page) => writeDocMarkdown(self.apos, page, baseUrl));
 
   const pieceWrites = [];
   pieceManagers(self.apos).forEach((manager) => {
@@ -138,7 +148,7 @@ const regenerateAllMarkdown = async (self) => {
                 // eslint-disable-next-line no-underscore-dangle
                 return isPublicDoc(piece) && piece._url;
               })
-              .map((piece) => writeDocMarkdown(self.apos, piece)),
+              .map((piece) => writeDocMarkdown(self.apos, piece, baseUrl)),
           ),
         ),
     );

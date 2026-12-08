@@ -1,6 +1,11 @@
 const { cleanText, normalizeLineTerminators } = require('./cleanText');
 const { documentToMarkdown } = require('./documentToMarkdown');
+const {
+  homeDocumentToMarkdown,
+  isHomeDocument,
+} = require('./homeMarkdown');
 const { pieceManagers } = require('./pieceManagers');
+const { loadAllStaticPageMarkdown } = require('./staticPages');
 
 const MAX_PIECES_PER_TYPE = 100;
 
@@ -27,9 +32,6 @@ const shouldIncludeDoc = (apos, doc) => {
     return false;
   }
   if (!apos.instanceOf(manager, '@apostrophecms/page-type')) {
-    return false;
-  }
-  if (doc.slug === '/' || doc.level === 0) {
     return false;
   }
   return true;
@@ -70,9 +72,16 @@ const generateFull = async (self, req, baseUrl) => {
     'Custom software engineering, dedicated engineering teams, and CMS transformation.';
 
   const docs = await collectFullDocuments(self.apos, req);
-  const sections = docs
-    .map((doc) => documentToMarkdown(doc).trim())
+  const docSections = docs
+    .map((doc) => {
+      if (isHomeDocument(doc)) {
+        return homeDocumentToMarkdown(doc, baseUrl).trim();
+      }
+      return documentToMarkdown(doc).trim();
+    })
     .filter(Boolean);
+  const staticSections = await loadAllStaticPageMarkdown(baseUrl);
+  const sections = [...docSections, ...staticSections];
 
   const lines = [
     `# ${name} — Full site content`,

@@ -1,5 +1,6 @@
 const { cleanText, normalizeLineTerminators } = require('./cleanText');
 const { pieceManagers } = require('./pieceManagers');
+const { collectStaticPageLines } = require('./staticPages');
 const { toMarkdownUrl } = require('./toMarkdownUrl');
 
 const MAX_PIECES_PER_TYPE = 100;
@@ -102,7 +103,10 @@ const generateIndex = async (self, req, baseUrl) => {
     `- [Complete site Markdown](${baseUrl}/llms-full.txt): All public pages, blog posts, and case studies in one file.`,
     '',
   );
-  const pageLines = await collectPages(self.apos, req, baseUrl);
+  const pageLines = [
+    ...(await collectPages(self.apos, req, baseUrl)),
+    ...collectStaticPageLines(baseUrl),
+  ];
   if (pageLines.length) {
     lines.push('## Pages', '', ...pageLines, '');
   }

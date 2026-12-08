@@ -1,4 +1,3 @@
-const { generateIndex } = require('./generateIndex');
 const { resolveBaseUrl } = require('./resolveBaseUrl');
 const { normalizePath } = require('./resolveDocument');
 const { buildNotFoundMarkdown } = require('./specialMarkdown');
@@ -43,7 +42,7 @@ const createMarkdownPagesMiddleware = (serveDocumentMarkdown) => ({
   },
 });
 
-const createMarkdownNegotiationMiddleware = (self) => ({
+const createMarkdownNegotiationMiddleware = (self, serveHomeMarkdown) => ({
   async middleware(req, res, next) {
     if (!wantsMarkdown(req)) {
       return next();
@@ -62,12 +61,8 @@ const createMarkdownNegotiationMiddleware = (self) => ({
     };
 
     if (req.method === 'GET' && (req.path === '/' || req.path === '')) {
-      try {
-        const baseUrl = resolveBaseUrl(self.apos, req);
-        const markdown = await generateIndex(self, req, baseUrl);
-        return res.type(MARKDOWN_TYPE).send(markdown);
-      } catch (error) {
-        self.apos.util.error('Markdown content negotiation error:', error);
+      if (typeof serveHomeMarkdown === 'function') {
+        return serveHomeMarkdown(req, res);
       }
     }
 
