@@ -11,7 +11,6 @@ import { initFontChanger } from './initFontChanger';
 import { initImageLozad } from './initImageLozad';
 import { initAnchorNavigation } from './initAnchorNavigation';
 import { initSearchHandler } from './searchHandler';
-import { initDeferredCards } from './deferredCards';
 import { setupTagSearchForInput } from './searchInputHandler';
 import { initClientSideFiltering } from './clientSideFiltering';
 import {
@@ -82,7 +81,6 @@ function initializeAllComponents(container = document) {
   initCaseStudiesFilterHandler();
   initClientSideFiltering();
   initSearchHandler();
-  initDeferredCards();
 }
 function initBarbaPageTransitions() {
   if (!document.querySelector('[data-barba="container"]')) return;

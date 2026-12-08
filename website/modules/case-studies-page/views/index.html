@@ -407,14 +407,6 @@
         {% include 'caseCard.html' %}
         {# CARD END: {{ article.title }} #} {% endfor %}
       </div>
-      {% if data.deferredCardsUrl %}
-      <div
-        id="cs-deferred-cards"
-        hidden
-        data-url="{{ data.deferredCardsUrl }}"
-        data-count="{{ data.deferredCardsCount }}"
-      ></div>
-      {% endif %}
       <div
         class="cs_empty-state cs_empty-state--standalone{% if data.pieces and data.pieces.length %} is-hidden{% endif %}"
         role="status"

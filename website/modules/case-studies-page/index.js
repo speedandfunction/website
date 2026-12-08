@@ -18,6 +18,44 @@ const runSetupShowData = async function (self, req) {
   }
 };
 
+/*
+ * Match listing and show URLs under /cases without catching unrelated paths.
+ */
+const isCasesPath = function (req) {
+  const requestPath = req.path || '';
+  if (requestPath === '/cases') {
+    return true;
+  }
+  return requestPath.startsWith('/cases/');
+};
+
+/*
+ * Apostrophe admin/preview params (aposMode, aposEdit, aposRefresh,
+ * aposLocale, …). Everything else on /cases?* is treated as bot abuse;
+ * filters are client-side.
+ */
+const isPermittedCasesQueryParam = function (key) {
+  return key.startsWith('apos');
+};
+
+const hasBlockedQueryParams = function (req) {
+  return Object.keys(req.query || {}).some(
+    (key) => !isPermittedCasesQueryParam(key),
+  );
+};
+
+const sendCasesBotBlockedResponse = function (req, res) {
+  const baseUrl = `${req.protocol}://${req.get('Host')}`;
+  const casesUrl = `${baseUrl}/cases`;
+  return res
+    .status(403)
+    .send(
+      'Your request looks like a denial attack. Please go to the ' +
+        `<a href="${casesUrl}">Case Studies page</a> and select the ` +
+        'categories there.',
+    );
+};
+
 module.exports = {
   extend: '@apostrophecms/piece-page-type',
   options: {
@@ -25,6 +63,26 @@ module.exports = {
     pluralLabel: 'Case Studies Pages',
     pieces: 'case-studies',
     piecesFiltersUrl: '/case-studies',
+  },
+  /*
+   * Block /cases?* query-string requests except Apostrophe admin/preview
+   * params. Logged-in editors are never blocked. Filters are client-side.
+   */
+  middleware(_self) {
+    return {
+      checkBot(req, res, next) {
+        if (!isCasesPath(req)) {
+          return next();
+        }
+        if (req.user) {
+          return next();
+        }
+        if (!hasBlockedQueryParams(req)) {
+          return next();
+        }
+        return sendCasesBotBlockedResponse(req, res);
+      },
+    };
   },
   fields: {
     add: {
@@ -97,7 +155,6 @@ module.exports = {
         req.data = {
           ...req.data,
           ...listing,
-          ...ListingService.selectCardsToRender(req, listing.pieces),
           totalPieces: listing.pieces.length,
           totalPages: 1,
           currentPage: 1,
@@ -115,23 +172,6 @@ module.exports = {
       },
       setupShowData(req) {
         return runSetupShowData(self, req);
-      },
-    };
-  },
-
-  /*
-   * Deferred cards must not use /cases?query — Cloudflare challenges every
-   * query-string request to /cases, and fetch() cannot complete that challenge.
-   * Page types share @apostrophecms/page's action, so this route uses an
-   * absolute path (see getRouteUrl) instead of a module-relative name.
-   */
-  apiRoutes(self) {
-    return {
-      get: {
-        // Absolute path — page types share @apostrophecms/page's action.
-        '/api/v1/case-studies-page/cards'(req) {
-          return ListingService.renderDeferredCards(self, req);
-        },
       },
     };
   },
